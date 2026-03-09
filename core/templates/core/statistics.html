@@ -1,0 +1,293 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Статистика системы{% endblock %}
+
+{% block content %}
+<h2 class="h4 text-gray-800 mb-4"><i class="bi bi-bar-chart-line me-2"></i>Аналитика поручений</h2>
+
+<div class="row mb-4">
+    <div class="col-md-3 col-sm-6 mb-3 mb-md-0">
+        <div class="card border-0 border-start border-primary border-4 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-xs font-weight-bold text-primary text-uppercase mb-1" style="font-size: 0.75rem;">Всего поручений</div>
+                <div class="h4 mb-0 font-weight-bold text-dark">{{ stats.total }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3 mb-md-0">
+        <div class="card border-0 border-start border-warning border-4 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-xs font-weight-bold text-warning text-uppercase mb-1" style="font-size: 0.75rem;">В процессе</div>
+                <div class="h4 mb-0 font-weight-bold text-dark">{{ stats.in_work }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3 mb-md-0">
+        <div class="card border-0 border-start border-danger border-4 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-xs font-weight-bold text-danger text-uppercase mb-1" style="font-size: 0.75rem;">Срочные (в работе)</div>
+                <div class="h4 mb-0 font-weight-bold text-dark">{{ stats.urgent }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3 mb-md-0">
+        <div class="card border-0 border-start border-success border-4 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-xs font-weight-bold text-success text-uppercase mb-1" style="font-size: 0.75rem;">Завершено</div>
+                <div class="h4 mb-0 font-weight-bold text-dark">{{ stats.completed }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white py-3 border-bottom">
+        <h5 class="m-0 font-weight-bold text-primary">Отчет по техническому состоянию объекта</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-lg-8">
+                <h6 class="fw-bold text-dark">Общая динамика</h6>
+                <p class="text-muted" style="line-height: 1.6;">
+                    На сегодняшний день, <strong>{{ "now"|date:"d F Y" }}</strong>, производственная площадка КИПиА работает в режиме 
+                    {% if stats.urgent > 2 %}
+                        <span class="badge bg-danger text-white">ПОВЫШЕННОЙ НАГРУЗКИ</span>. 
+                    {% else %}
+                        <span class="badge bg-success text-white">ШТАТНОЙ ЭКСПЛУАТАЦИИ</span>. 
+                    {% endif %}
+                    Всего за отчетный период было сформировано <strong>{{ stats.total }}</strong> поручений. 
+                    Средний показатель закрытия задач (KPI) составляет <strong>{% widthratio stats.completed stats.total 100 %}%</strong>. 
+                </p>
+                <p class="text-muted" style="line-height: 1.6;">
+                    Основная доля работ сосредоточена на текущем обслуживании датчиков и калибровке систем. 
+                    В стадии активной реализации находится <strong>{{ stats.in_work }}</strong> задач, что указывает на 
+                    стабильную загрузку персонала без простоев.
+                </p>
+            </div>
+            <div class="col-lg-4 border-start d-none d-lg-block">
+                <h6 class="fw-bold text-dark"><i class="bi bi-shield-check me-2 text-success"></i>Методология</h6>
+                <ul class="small text-muted ps-3">
+                    <li>Срочность "Высокая" требует устранения в течение 4-х часов.</li>
+                    <li>Статус "В работе" означает, что материалы со склада уже получены.</li>
+                    <li>Завершенные задачи архивируются автоматически после проверки мастером.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="row">
+    <div class="col-xl-8 col-lg-7">
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Динамика выполнения (по дням)</h6>
+            </div>
+            <div class="card-body">
+                <div class="chart-area" style="height: 300px; position: relative;">
+                    <canvas id="myAreaChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-lg-5">
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Статусы задач</h6>
+            </div>
+            <div class="card-body">
+                <div style="height: 300px; position: relative;">
+                    <canvas id="myPieChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Скрытые поля с данными из Django -->
+<div id="stats-data" 
+     data-completed="{{ stats.completed|default:'0' }}"
+     data-in-work="{{ stats.in_work|default:'0' }}"
+     data-assigned="{{ stats.assigned|default:'0' }}"
+     data-total="{{ stats.total|default:'0' }}"
+     style="display: none;">
+</div>
+
+<div id="chart-data" 
+     data-labels="{{ chart_labels|safe|default:'[\"Пн\", \"Вт\", \"Ср\", \"Чт\", \"Пт\", \"Сб\", \"Вс\"]' }}"
+     data-values="{{ chart_values|safe|default:'[0, 2, 1, 5, 4, 3, 5]' }}"
+     style="display: none;">
+</div>
+
+<!-- Подключаем Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+// Ждем загрузки DOM
+document.addEventListener('DOMContentLoaded', function() {
+    // Получаем данные из скрытых полей
+    const statsData = document.getElementById('stats-data');
+    const chartData = document.getElementById('chart-data');
+    
+    // Извлекаем значения
+    const completedCount = parseInt(statsData.dataset.completed) || 0;
+    const inWorkCount = parseInt(statsData.dataset.inWork) || 0;
+    const assignedCount = parseInt(statsData.dataset.assigned) || 0;
+    
+    // Парсим JSON данные для графиков
+    let chartLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    let chartValues = [0, 2, 1, 5, 4, 3, 5];
+    
+    try {
+        if (chartData.dataset.labels) {
+            chartLabels = JSON.parse(chartData.dataset.labels);
+        }
+        if (chartData.dataset.values) {
+            chartValues = JSON.parse(chartData.dataset.values);
+        }
+    } catch (e) {
+        console.log('Ошибка парсинга данных графиков:', e);
+    }
+
+    // Линейный график (Динамика)
+    const areaCanvas = document.getElementById('myAreaChart');
+    if (areaCanvas) {
+        const ctxArea = areaCanvas.getContext('2d');
+        new Chart(ctxArea, {
+            type: 'line',
+            data: {
+                labels: chartLabels,
+                datasets: [{
+                    label: "Выполнено задач",
+                    lineTension: 0.3,
+                    backgroundColor: "rgba(78, 115, 223, 0.05)",
+                    borderColor: "rgba(78, 115, 223, 1)",
+                    borderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: "rgba(78, 115, 223, 1)",
+                    pointBorderColor: "rgba(255, 255, 255, 0.8)",
+                    pointHoverBackgroundColor: "rgba(78, 115, 223, 1)",
+                    pointHoverBorderColor: "rgba(255, 255, 255, 1)",
+                    data: chartValues,
+                    fill: true,
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top',
+                    },
+                    tooltip: {
+                        enabled: true,
+                        mode: 'index',
+                        intersect: false,
+                    }
+                },
+                scales: {
+                    y: { 
+                        beginAtZero: true, 
+                        ticks: { 
+                            stepSize: 1,
+                            precision: 0 
+                        },
+                        grid: {
+                            drawBorder: false,
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Круговой график
+    const pieCanvas = document.getElementById('myPieChart');
+    if (pieCanvas) {
+        const ctxPie = pieCanvas.getContext('2d');
+        const pieData = [completedCount, inWorkCount, assignedCount];
+        
+        // Проверяем, есть ли данные для отображения
+        let hasData = false;
+        for (let i = 0; i < pieData.length; i++) {
+            if (pieData[i] > 0) {
+                hasData = true;
+                break;
+            }
+        }
+        
+        if (hasData) {
+            new Chart(ctxPie, {
+                type: 'doughnut',
+                data: {
+                    labels: ["Выполнено", "В работе", "Назначено"],
+                    datasets: [{
+                        data: pieData,
+                        backgroundColor: ['#198754', '#ffc107', '#6c757d'],
+                        hoverBackgroundColor: ['#146c43', '#e6a700', '#5a6268'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                        hoverBorderColor: '#f8f9fc',
+                    }],
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    responsive: true,
+                    cutout: '65%',
+                    plugins: { 
+                        legend: { 
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                usePointStyle: true,
+                                pointStyle: 'circle'
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    var label = context.label || '';
+                                    var value = context.raw || 0;
+                                    var total = 0;
+                                    for (var i = 0; i < context.dataset.data.length; i++) {
+                                        total += context.dataset.data[i];
+                                    }
+                                    var percentage = total > 0 ? Math.round((value / total) * 100) : 0;
+                                    return label + ': ' + value + ' (' + percentage + '%)';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        } else {
+            // Если данных нет, показываем сообщение
+            var parentDiv = pieCanvas.parentNode;
+            parentDiv.innerHTML = '<div class="text-center text-muted py-5">Нет данных для отображения</div>';
+        }
+    }
+});
+</script>
+
+<!-- Добавляем немного стилей для красоты -->
+<style>
+    .chart-area canvas {
+        width: 100% !important;
+        height: 100% !important;
+    }
+    
+    .card {
+        transition: transform 0.2s;
+    }
+    
+    .card:hover {
+        transform: translateY(-2px);
+    }
+</style>
+{% endblock %}

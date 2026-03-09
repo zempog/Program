@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}КИП-Система{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --sidebar-width: 250px;
+            --primary-dark: #1a202c;
+            --accent-color: #3182ce;
+            --bg-light: #f7fafc;
+        }
+
+        body {
+            background-color: var(--bg-light);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 0.9rem;
+        }
+
+        /* Sidebar Style */
+        #sidebar {
+            width: var(--sidebar-width);
+            height: 100vh;
+            position: fixed;
+            background: var(--primary-dark);
+            color: #fff;
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+
+        #sidebar .sidebar-header {
+            padding: 20px;
+            background: #111;
+            font-weight: bold;
+            font-size: 1.2rem;
+            border-bottom: 1px solid #2d3748;
+        }
+
+        #sidebar ul.components {
+            padding: 20px 0;
+        }
+
+        #sidebar ul li a {
+            padding: 12px 25px;
+            display: block;
+            color: #a0aec0;
+            text-decoration: none;
+            transition: 0.2s;
+        }
+
+        #sidebar ul li a:hover, #sidebar ul li.active a {
+            color: #fff;
+            background: #2d3748;
+        }
+
+        #sidebar ul li a i {
+            margin-right: 10px;
+        }
+
+        /* Content Area */
+        #content {
+            width: calc(100% - var(--sidebar-width));
+            margin-left: var(--sidebar-width);
+            padding: 30px;
+            min-height: 100vh;
+        }
+
+        .card {
+            border: none;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .btn-primary { background-color: var(--accent-color); border: none; }
+        .btn-primary:hover { background-color: #2b6cb0; }
+
+        .navbar-top {
+            background: #fff;
+            padding: 15px 30px;
+            margin-bottom: 30px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+        }
+
+        /* Стили для колокольчика */
+        .notif-bell {
+            color: #4a5568;
+            font-size: 1.4rem;
+            transition: 0.2s;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .notif-bell:hover { color: var(--accent-color); }
+        
+        /* ========== ИСПРАВЛЕННЫЕ СТИЛИ ========== */
+        
+        /* Эффект плавности для карточек (задачи, оборудование, статистика) */
+        .card, .stats-card, .task-item {
+            transition: box-shadow 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            cursor: pointer;
+            transform: none !important;
+            will-change: box-shadow;
+        }
+
+        /* Приподнимаем карточку ТОЛЬКО если наведены не на кнопки/иконки */
+        .card:hover:not(:has(button:hover)):not(:has(a:hover)):not(:has(.btn:hover)):not(:has(i:hover)),
+        .stats-card:hover:not(:has(button:hover)):not(:has(a:hover)):not(:has(.btn:hover)):not(:has(i:hover)),
+        .task-item:hover:not(:has(button:hover)):not(:has(a:hover)):not(:has(.btn:hover)):not(:has(i:hover)) {
+            transform: translateY(-7px);
+            box-shadow: 0 14px 28px rgba(0,0,0,0.15), 0 10px 10px rgba(0,0,0,0.12);
+        }
+
+        /* Если наведены на кнопку внутри карточки - только тень, без движения */
+        .card:hover:has(button:hover),
+        .card:hover:has(a:hover),
+        .card:hover:has(.btn:hover),
+        .card:hover:has(i:hover),
+        .stats-card:hover:has(button:hover),
+        .stats-card:hover:has(a:hover),
+        .stats-card:hover:has(.btn:hover),
+        .stats-card:hover:has(i:hover),
+        .task-item:hover:has(button:hover),
+        .task-item:hover:has(a:hover),
+        .task-item:hover:has(.btn:hover),
+        .task-item:hover:has(i:hover) {
+            transform: none !important;
+            box-shadow: 0 14px 28px rgba(0,0,0,0.15), 0 10px 10px rgba(0,0,0,0.12);
+        }
+
+        /* Плавность для кнопок */
+        .btn {
+            transition: all 0.2s ease-in-out;
+        }
+
+        .btn:hover {
+            transform: scale(1.03);
+            filter: brightness(1.1);
+        }
+
+        /* Эффект для строк таблицы */
+        .table tbody tr {
+            transition: background-color 0.2s ease;
+            transform: none !important;
+            will-change: background-color;
+        }
+
+        /* Масштабируем строку ТОЛЬКО если наведены не на кнопки/иконки */
+        .table tbody tr:hover:not(:has(button:hover)):not(:has(a:hover)):not(:has(.btn:hover)):not(:has(i:hover)) {
+            background-color: rgba(0, 123, 255, 0.05) !important;
+            transform: scale(1.005);
+        }
+
+        /* Если наведены на кнопку внутри строки - только фон, без масштабирования */
+        .table tbody tr:hover:has(button:hover),
+        .table tbody tr:hover:has(a:hover),
+        .table tbody tr:hover:has(.btn:hover),
+        .table tbody tr:hover:has(i:hover) {
+            background-color: rgba(0, 123, 255, 0.05) !important;
+            transform: none !important;
+        }
+
+        /* ========== ЗАЩИТА ДЛЯ ВСЕХ ИНТЕРАКТИВНЫХ ЭЛЕМЕНТОВ ========== */
+        
+        /* Защита для иконок действий (карандаш, корзина, шестеренка и т.д.) */
+        i.bi, 
+        button, 
+        a, 
+        .btn, 
+        [role="button"],
+        .dropdown-toggle,
+        .dropdown-item,
+        .action-icon {
+            pointer-events: auto; /* Оставляем кликабельными */
+            position: relative; /* Для правильного позиционирования */
+            z-index: 10; /* Выше карточки */
+        }
+
+        /* Защита для колокольчика и навбара */
+        .navbar-top,
+        .navbar-top *,
+        .dropdown,
+        .dropdown *,
+        .notif-bell,
+        .notif-bell *,
+        #notifDropdown,
+        [data-bs-toggle="dropdown"] {
+            transform: none !important;
+            transition: none !important;
+            animation: none !important;
+        }
+
+        /* Дополнительная защита для Bootstrap dropdown */
+        .dropdown-menu {
+            z-index: 1060;
+            position: absolute;
+        }
+
+        /* Убираем любые трансформации при открытом dropdown */
+        .dropdown.show *,
+        .dropdown-menu.show {
+            transform: none !important;
+        }
+        
+    </style>
+</head>
+<body>
+    
+    <nav id="sidebar">
+        <div class="sidebar-header">
+            <i class="bi bi-shield-check text-info"></i> КИП-КОНТРОЛЬ
+        </div>
+
+        <ul class="list-unstyled components">
+            {% if user.is_authenticated %}
+                {% if user.role == 'master' %}
+                    <li class="{% if request.resolver_match.url_name == 'master_dashboard' %}active{% endif %}">
+                        <a href="{% url 'master_dashboard' %}"><i class="bi bi-grid-1x2"></i> Задания</a>
+                    </li>
+                    <li class="{% if request.resolver_match.url_name == 'equipment_list' %}active{% endif %}">
+                        <a href="{% url 'equipment_list' %}"><i class="bi bi-box-seam"></i> Склад КИП</a>
+                    </li>
+                    <li class="{% if request.resolver_match.url_name == 'user_list' %}active{% endif %}">
+                        <a href="{% url 'user_list' %}"><i class="bi bi-people"></i> Персонал</a>
+                    </li>
+                    <li class="{% if 'statistics' in request.path %}active{% endif %}">
+                        <a href="{% url 'master_statistics' %}">
+                        <i class="bi bi-bar-chart-line"></i> Статистика
+                    </a>
+                    </li>
+                {% else %}
+                    <li class="{% if request.resolver_match.url_name == 'mechanic_dashboard' %}active{% endif %}">
+                        <a href="{% url 'mechanic_dashboard' %}"><i class="bi bi-card-checklist"></i> Мои задания</a>
+                    </li>
+                {% endif %}
+                <li>
+                    <a href="{% url 'logout' %}" class="text-warning"><i class="bi bi-box-arrow-right"></i> Выйти</a>
+                </li>
+            {% endif %}
+        </ul>
+    </nav>
+
+    <div id="content">
+        <div class="navbar-top shadow-sm">
+            
+            {% if user.is_authenticated %}
+            <div class="dropdown me-4">
+                <a href="#" class="notif-bell position-relative" id="notifDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-bell"></i>
+                    <span id="notif-badge"></span>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-end shadow border-0 py-0" aria-labelledby="notifDropdown" style="width: 320px; max-height: 450px; overflow-y: auto;">
+                    <li class="dropdown-header border-bottom py-3 fw-bold text-dark">Уведомления</li>
+                    
+                    {% for n in user.notifications.all|slice:":10" %}
+                        {# Добавляем класс is-unread, если уведомление не прочитано #}
+                        <li class="p-3 border-bottom {% if not n.is_read %}bg-light is-unread{% endif %}">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <small class="text-primary fw-bold" style="font-size: 0.75rem;">СИСТЕМА</small>
+                                <small class="text-muted" style="font-size: 0.7rem;">{{ n.created_at|date:"d.m H:i" }}</small>
+                            </div>
+                            <div class="text-dark" style="font-size: 0.85rem; line-height: 1.4;">{{ n.message }}</div>
+                        </li>
+                    {% empty %}
+                        <li class="p-4 text-center text-muted">
+                            <i class="bi bi-bell-slash d-block fs-2 mb-2"></i>
+                            <span class="small">Уведомлений пока нет</span>
+                        </li>
+                    {% endfor %}
+
+                    {% if user.notifications.exists %}
+                    <li><a class="dropdown-item text-center py-2 small text-primary fw-bold" href="{% url 'mark_all_read' %}">Пометить всё как прочитанное</a></li>
+                    {% endif %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <span class="text-muted small border-start ps-3">
+                <i class="bi bi-person-circle me-1"></i> {{ user.get_role_display }}: <strong>{{ user.last_name }} {{ user.first_name }}</strong>
+            </span>
+        </div>
+
+        <div class="container-fluid">
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags == 'success' %}success{% else %}info{% endif %} alert-dismissible fade show shadow-sm mb-4" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Считаем все элементы списка с классом is-unread
+            const unreadCount = document.querySelectorAll('.is-unread').length;
+            const badge = document.getElementById('notif-badge');
+            
+            if (unreadCount > 0) {
+                badge.className = "position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger";
+                badge.innerText = unreadCount;
+                badge.style.fontSize = "0.6rem";
+                badge.style.padding = "0.25em 0.4em";
+            } else {
+                badge.className = "";
+                badge.innerText = "";
+            }
+        });
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

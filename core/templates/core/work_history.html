@@ -1,0 +1,87 @@
+{% extends 'core/base.html' %}
+
+{% block title %}История: {{ mechanic.last_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'user_list' %}">Персонал</a></li>
+            <li class="breadcrumb-item active">История работ</li>
+        </ol>
+    </nav>
+    <a href="{% url 'user_list' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Назад
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body bg-primary text-white rounded">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-person-circle fs-1 me-3"></i>
+            <div>
+                <h3 class="mb-0">{{ mechanic.last_name }} {{ mechanic.first_name }} {{ mechanic.middle_name|default:"" }}</h3>
+                <p class="mb-0 opacity-75">Общее количество задач в системе: {{ tasks.count }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 fw-bold">Журнал заданий и выполненных работ</div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="bg-light">
+                <tr>
+                    <th>Дата создания</th>
+                    <th>Задача</th>
+                    <th>Оборудование</th>
+                    <th>Статус</th>
+                    <th>Результат (Акт)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in tasks %}
+                <tr>
+                    <td class="small text-muted">{{ t.created_at|date:"d.m.Y H:i" }}</td>
+                    <td>
+                        <div class="fw-bold">{{ t.title }}</div>
+                        <div class="small text-muted text-truncate" style="max-width: 200px;">{{ t.description|default:"Нет описания" }}</div>
+                    </td>
+                    <td>
+                        {% if t.equipment %}
+                        <span class="text-primary fw-bold">{{ t.equipment.name }}</span><br>
+                        <small class="text-muted">{{ t.equipment.serial_number }}</small>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge {% if t.status == 'Выполнено' %}bg-success{% elif t.status == 'В работе' %}bg-warning text-dark{% else %}bg-info{% endif %} shadow-sm">
+                            {{ t.status }}
+                        </span>
+                    </td>
+                    <td style="max-width: 300px;">
+                        {% if t.act %}
+                            <div class="p-2 bg-light rounded small border-start border-success border-4">
+                                <strong>Выполнено:</strong> {{ t.act.work_description|truncatechars:100 }}<br>
+                                <strong class="text-muted">Материалы:</strong> {{ t.act.materials_used|default:"нет" }}
+                            </div>
+                        {% else %}
+                            <span class="text-muted italic small">Акт еще не сформирован</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center py-5 text-muted">
+                        <i class="bi bi-folder2-open fs-2 d-block mb-2"></i>
+                        Данному сотруднику задачи пока не назначались.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

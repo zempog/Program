@@ -1,0 +1,94 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Мои задания{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <h2 class="h4 mb-0"><i class="bi bi-tools me-2"></i>Рабочий стол</h2>
+        <span class="badge bg-primary px-3 py-2">Слесарь: {{ user.last_name }} {{ user.first_name|slice:":1" }}.</span>
+    </div>
+
+    <div class="row">
+        {% for task in tasks %}
+        <div class="col-12 col-md-6 col-lg-4 mb-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div style="height: 5px;" class="{% if task.urgency == 'Высокая' %}bg-danger{% elif task.urgency == 'Средняя' %}bg-warning{% else %}bg-info{% endif %} rounded-top"></div>
+                
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <span class="badge {% if task.urgency == 'Высокая' %}bg-danger-soft text-danger{% else %}bg-light text-dark{% endif %} border small">
+                            {{ task.urgency }}
+                        </span>
+                        <small class="text-muted"><i class="bi bi-calendar-event me-1"></i>До {{ task.deadline|date:"d.m H:i" }}</small>
+                    </div>
+
+                    <h5 class="card-title fw-bold text-dark">{{ task.title }}</h5>
+                    
+                    <div class="bg-light p-2 rounded mb-3" style="font-size: 0.9rem;">
+                        <div class="text-muted small mb-1">Оборудование:</div>
+                        <div class="fw-bold"><i class="bi bi-cpu me-1"></i>{{ task.equipment.name|default:"Не указано" }}</div>
+                        {% if task.equipment.serial_number %}
+                        <div class="text-muted extra-small">S/N: {{ task.equipment.serial_number }}</div>
+                        {% endif %}
+                    </div>
+
+                    <p class="card-text text-muted small mb-4">
+                        {{ task.description|truncatechars:100 }}
+                    </p>
+
+                    {% if task.status == 'Выполнено' %}
+                        <button class="btn btn-outline-success w-100 disabled border-2">
+                            <i class="bi bi-check-circle-fill me-1"></i> Выполнено
+                        </button>
+                    {% else %}
+                        <button class="btn btn-success w-100 py-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#completeTaskModal{{ task.id }}">
+                            <i class="bi bi-clipboard-check me-1"></i> Завершить работу
+                        </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="completeTaskModal{{ task.id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title h6"><i class="bi bi-pencil-square me-2"></i>Отчет о выполнении</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form action="{% url 'complete_task' task.id %}" method="post">
+                        {% csrf_token %}
+                        <div class="modal-body p-4">
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Что было сделано? (Описание работ)</label>
+                                <textarea name="work_description" class="form-control" rows="4" placeholder="Опишите процесс ремонта..." required></textarea>
+                            </div>
+                            <div class="mb-0">
+                                <label class="form-label small fw-bold">Использованные материалы / Запчасти</label>
+                                <input type="text" name="materials_used" class="form-control" placeholder="Напр: Прокладка 1/2, манометр 1шт.">
+                                <div class="form-text mt-1">Это поле попадет в отчет Мастера</div>
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-light">
+                            <button type="button" class="btn btn-link text-muted text-decoration-none" data-bs-dismiss="modal">Отмена</button>
+                            <button type="submit" class="btn btn-success px-4 shadow">Сохранить и закрыть</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12 text-center py-5">
+            <i class="bi bi-emoji-smile fs-1 text-muted"></i>
+            <h5 class="mt-3 text-muted">Для вас пока нет новых заданий</h5>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<style>
+    .bg-danger-soft { background-color: rgba(220, 53, 69, 0.1); }
+    .extra-small { font-size: 0.75rem; }
+</style>
+{% endblock %}

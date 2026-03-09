@@ -1,0 +1,155 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Склад КИПиА{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="h4">Учет оборудования (Склад)</h2>
+    <button class="btn btn-primary px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#addEqModal">
+        <i class="bi bi-plus-circle"></i> Приход приборов
+    </button>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">Наименование</th>
+                    <th>Модель</th>
+                    <th>S/N (Заводской №)</th>
+                    <th>Приход (всего)</th>
+                    <th>Остаток</th>
+                    <th>Статус</th>
+                    <th class="text-end pe-3">Действия</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in equipment %}
+                <tr>
+                    <td class="ps-3 fw-bold">{{ item.name }}</td>
+                    <td>{{ item.model }}</td>
+                    <td><code>{{ item.serial_number }}</code></td>
+                    <td>{{ item.total_received }} шт.</td>
+                    <td>
+                        <span class="fw-bold {% if item.quantity <= 0 %}text-danger{% else %}text-success{% endif %}">
+                            {{ item.quantity }} шт.
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge {% if item.status == 'На складе' and item.quantity > 0 %}bg-success{% else %}bg-secondary{% endif %}">
+                            {{ item.status }}
+                        </span>
+                    </td>
+                    <td class="text-end pe-3">
+                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editModal{{ item.id }}">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                    </td>
+                </tr>
+
+                <div class="modal fade" id="editModal{{ item.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content border-0 shadow">
+                            <div class="modal-header bg-primary text-white">
+                                <h5 class="modal-title">Редактировать: {{ item.name }}</h5>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <form action="{% url 'edit_equipment' item.id %}" method="post">
+                                {% csrf_token %}
+                                <div class="modal-body">
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold">Название</label>
+                                        <input type="text" name="name" value="{{ item.name }}" class="form-control" required>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-6 mb-3">
+                                            <label class="form-label small fw-bold">Тип</label>
+                                            <input type="text" name="eq_type" value="{{ item.eq_type }}" class="form-control">
+                                        </div>
+                                        <div class="col-6 mb-3">
+                                            <label class="form-label small fw-bold">Модель</label>
+                                            <input type="text" name="model" value="{{ item.model }}" class="form-control">
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold">Серийный номер</label>
+                                        <input type="text" name="serial_number" value="{{ item.serial_number }}" class="form-control" required>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-6 mb-3">
+                                            <label class="form-label small fw-bold text-success">Текущий остаток</label>
+                                            <input type="number" name="quantity" value="{{ item.quantity }}" class="form-control border-success" min="0">
+                                        </div>
+                                        <div class="col-6 mb-3">
+                                            <label class="form-label small fw-bold">Общий приход</label>
+                                            <input type="number" name="total_received" value="{{ item.total_received }}" class="form-control" min="0">
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold">Статус</label>
+                                        <select name="status" class="form-select">
+                                            <option value="На складе" {% if item.status == 'На складе' %}selected{% endif %}>На складе</option>
+                                            <option value="В работе" {% if item.status == 'В работе' %}selected{% endif %}>В работе</option>
+                                            <option value="В ремонте" {% if item.status == 'В ремонте' %}selected{% endif %}>В ремонте</option>
+                                            <option value="Списано" {% if item.status == 'Списано' %}selected{% endif %}>Списано</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="modal-footer bg-light">
+                                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                                    <button type="submit" class="btn btn-primary btn-sm px-4">Сохранить</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="addEqModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title">Постановка на учет</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Наименование</label>
+                        <input type="text" name="name" class="form-control" placeholder="Напр: Датчик давления" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label class="form-label small fw-bold">Тип</label>
+                            <input type="text" name="eq_type" class="form-control" placeholder="КИП">
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label class="form-label small fw-bold">Модель</label>
+                            <input type="text" name="model" class="form-control">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-8 mb-3">
+                            <label class="form-label small fw-bold">Серийный номер</label>
+                            <input type="text" name="serial_number" class="form-control" required>
+                        </div>
+                        <div class="col-4 mb-3">
+                            <label class="form-label small fw-bold text-primary">Кол-во</label>
+                            <input type="number" name="quantity" class="form-control border-primary" value="1" min="1">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary px-4 w-100">Добавить на склад</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

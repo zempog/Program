@@ -1,0 +1,260 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Панель Мастера{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+    <h2 class="h4 text-gray-800 mb-0"><i class="bi bi-list-task me-2"></i>Текущие задания</h2>
+    <div class="d-flex gap-2">
+        <a href="{% url 'export_tasks_excel' %}" class="btn btn-outline-secondary px-3 shadow-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i> Выгрузить Excel
+        </a>
+        <button class="btn btn-success px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#addTaskModal">
+            <i class="bi bi-plus-lg me-1"></i> Создать задание
+        </button>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body py-3">
+        <form method="GET" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="small fw-bold text-muted mb-1">Исполнитель</label>
+                <select name="mechanic" class="form-select form-select-sm">
+                    <option value="">Все сотрудники</option>
+                    {% for m in mechanics %}
+                    <option value="{{ m.id }}" {% if selected_mechanic == m.id|stringformat:"i" %}selected{% endif %}>
+                        {{ m.last_name }} {{ m.first_name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="small fw-bold text-muted mb-1">Статус задачи</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Любой статус</option>
+                    <option value="Назначено" {% if selected_status == "Назначено" %}selected{% endif %}>Назначено</option>
+                    <option value="В работе" {% if selected_status == "В работе" %}selected{% endif %}>В работе</option>
+                    <option value="Выполнено" {% if selected_status == "Выполнено" %}selected{% endif %}>Выполнено</option>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm px-3 w-100">Применить</button>
+                <a href="{% url 'master_dashboard' %}" class="btn btn-light border btn-sm px-3 w-100">Сброс</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4 border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3" style="width: 140px;">Срочность</th>
+                        <th>Задача</th>
+                        <th>Исполнитель</th>
+                        <th>Статус</th>
+                        <th>Дедлайн</th>
+                        <th class="text-end pe-3">Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for task in tasks %}
+                    <tr {% if task.urgency == 'Высокая' and task.status != 'Выполнено' %}class="table-danger-light"{% endif %}>
+                        <td class="ps-3">
+                            {% if task.urgency == 'Высокая' %}
+                                <span class="badge bg-danger shadow-sm"><i class="bi bi-exclamation-triangle-fill me-1"></i>ВЫСОКАЯ</span>
+                            {% elif task.urgency == 'Средняя' %}
+                                <span class="badge bg-warning text-dark border">Средняя</span>
+                            {% else %}
+                                <span class="badge bg-info text-white">Низкая</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="fw-bold text-dark">{{ task.title }}</div>
+                            {% if task.equipment %}
+                                <small class="text-muted">{{ task.equipment.name }} <span class="badge bg-light text-dark border-0 p-0">(S/N: {{ task.equipment.serial_number }})</span></small>
+                            {% else %}
+                                <small class="text-muted italic">Без оборудования</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="bg-secondary text-white rounded-circle d-flex align-items-center justify-content-center me-2" style="width: 24px; height: 24px; font-size: 0.7rem;">
+                                    {{ task.mechanic.last_name|slice:":1" }}
+                                </div>
+                                <span>{{ task.mechanic.last_name }} {{ task.mechanic.first_name|slice:":1" }}.</span>
+                            </div>
+                        </td>
+                        <td>
+                            {% if task.status == 'Выполнено' %}
+                                <span class="badge bg-success-soft text-success border border-success">
+                                    <i class="bi bi-check2-all me-1"></i>Выполнено
+                                </span>
+                            {% elif task.status == 'В работе' %}
+                                <span class="badge bg-warning-soft text-warning border border-warning text-dark">
+                                    <i class="bi bi-gear-fill spin me-1"></i>В работе
+                                </span>
+                            {% else %}
+                                <span class="badge bg-light text-dark border">{{ task.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-muted small">
+                            <i class="bi bi-calendar3 me-1"></i>{{ task.deadline|date:"d.m H:i" }}
+                        </td>
+                        <td class="text-end pe-3">
+                            {% if task.status == 'Выполнено' and task.act %}
+                                <button class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#viewActModal{{ task.id }}">
+                                    <i class="bi bi-file-earmark-check me-1"></i>Отчет
+                                </button>
+                            {% else %}
+                                <button class="btn btn-sm btn-light border" title="Подробности" disabled>
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            {% endif %}
+                        </td>
+                    </tr>
+
+                    {% if task.act %}
+                    <div class="modal fade" id="viewActModal{{ task.id }}" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content border-0 shadow-lg">
+                                <div class="modal-header bg-success text-white py-3">
+                                    <h5 class="modal-title h6"><i class="bi bi-clipboard-check me-2"></i>Акт выполненных работ: {{ task.title }}</h5>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body p-4">
+                                    <div class="row mb-3">
+                                        <div class="col-6">
+                                            <label class="small text-muted d-block">Исполнитель</label>
+                                            <span class="fw-bold">{{ task.mechanic.last_name }} {{ task.mechanic.first_name }}</span>
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="small text-muted d-block">Дата выполнения</label>
+                                            <span class="fw-bold text-dark">{{ task.act.created_at|date:"d.m.Y H:i" }}</span>
+                                        </div>
+                                    </div>
+                                    <hr class="my-3">
+                                    <h6 class="fw-bold small text-uppercase mb-2">Описание работ:</h6>
+                                    <div class="p-3 bg-light rounded border-start border-success border-4 mb-3" style="font-size: 0.9rem;">
+                                        {{ task.act.work_description|linebreaks }}
+                                    </div>
+                                    <h6 class="fw-bold small text-uppercase mb-2">Запчасти/Материалы:</h6>
+                                    <p class="small text-muted mb-0">
+                                        <i class="bi bi-box-seam me-1"></i>{{ task.act.materials_used|default:"Не использовались" }}
+                                    </p>
+                                </div>
+                                <div class="modal-footer bg-light py-2">
+                                    <button type="button" class="btn btn-secondary btn-sm px-4" data-bs-dismiss="modal">Закрыть</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                            Заданий по данным фильтрам не найдено.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addTaskModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white py-3">
+                <h5 class="modal-title h6"><i class="bi bi-plus-circle me-2"></i>Новое техническое поручение</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="row">
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label small fw-bold">Название задачи</label>
+                            <input type="text" name="title" class="form-control" placeholder="Напр: Калибровка датчика давления" required>
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label small fw-bold">Описание (ТЗ)</label>
+                            <textarea name="description" class="form-control" rows="3"></textarea>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-bold">Приоритет</label>
+                            <select name="urgency" class="form-select">
+                                <option value="Низкая">Низкая</option>
+                                <option value="Средняя" selected>Средняя</option>
+                                <option value="Высокая">Высокая</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-bold">Исполнитель</label>
+                            <select name="mechanic" class="form-select" required>
+                                <option value="" selected disabled>Выберите сотрудника...</option>
+                                {% for m in mechanics %}
+                                    <option value="{{ m.id }}">{{ m.last_name }} {{ m.first_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label small fw-bold">Оборудование со склада</label>
+                            <select name="equipment" class="form-select">
+                                <option value="">Без оборудования</option>
+                                {% for eq in equipment_list %}
+                                    <option value="{{ eq.id }}" {% if eq.quantity <= 0 %}disabled{% endif %}>
+                                        {{ eq.name }} (Остаток: {{ eq.quantity }} шт.)
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-bold">Старт</label>
+                            <input type="datetime-local" name="start_time" id="id_start_time" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-bold">Дедлайн</label>
+                            <input type="datetime-local" name="deadline" id="id_deadline" class="form-control" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-3">
+                    <button type="button" class="btn btn-link text-muted text-decoration-none" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-primary px-5 shadow">Отправить в работу</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        
+        const startTimeInput = document.getElementById('id_start_time');
+        if (startTimeInput) startTimeInput.value = now.toISOString().slice(0, 16);
+
+        const deadline = new Date(now);
+        deadline.setDate(deadline.getDate() + 1);
+        const deadlineInput = document.getElementById('id_deadline');
+        if (deadlineInput) deadlineInput.value = deadline.toISOString().slice(0, 16);
+    });
+</script>
+
+<style>
+    .bg-success-soft { background-color: rgba(25, 135, 84, 0.1); }
+    .bg-warning-soft { background-color: rgba(255, 193, 7, 0.1); }
+    /* Подсветка строки для срочных задач */
+    .table-danger-light { background-color: rgba(220, 53, 69, 0.05) !important; border-left: 4px solid #dc3545; }
+    .spin { display: inline-block; animation: rotate 2s linear infinite; }
+    @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+</style>
+{% endblock %}

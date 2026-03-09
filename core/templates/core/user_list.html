@@ -1,0 +1,125 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Персонал КИП{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="h3"><i class="bi bi-people-fill text-primary me-2"></i> Персонал подразделения</h2>
+    <div>
+        <button class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#addUserModal">
+            <i class="bi bi-person-plus-fill me-1"></i> Добавить слесаря
+        </button>
+    </div>
+</div>
+
+<div class="row">
+    {% for member in employees %}
+    <div class="col-md-4 mb-4">
+        <div class="card shadow-sm border-0 h-100 position-relative">
+            <button class="btn btn-sm text-danger position-absolute top-0 end-0 m-2" 
+                    data-bs-toggle="modal" data-bs-target="#deleteUserModal{{ member.id }}" title="Удалить">
+                <i class="bi bi-x-circle-fill fs-5"></i>
+            </button>
+
+            <div class="card-body">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width: 55px; height: 55px;">
+                        <i class="bi bi-person-badge fs-3"></i>
+                    </div>
+                    <div class="ms-3">
+                        <h5 class="mb-0 fw-bold">{{ member.last_name }} {{ member.first_name }}</h5>
+                        <small class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Слесарь КИПиА</small>
+                    </div>
+                </div>
+                
+                <div class="p-3 bg-light rounded-3 small">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Логин:</span>
+                        <code class="fw-bold text-primary">{{ member.username }}</code>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted fw-bold text-danger">Пароль:</span>
+                        <span class="badge bg-white text-dark border">{{ member.raw_password|default:"—" }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Отчество:</span>
+                        <span class="fw-bold text-dark">{{ member.middle_name|default:"—" }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted">Последний вход:</span>
+                        <span class="fw-bold text-dark">
+                            {{ member.last_login|date:"d.m.Y H:i"|default:"Не заходил" }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer bg-white border-0 pb-3">
+                <a href="{% url 'work_history' member.id %}" class="btn btn-outline-primary btn-sm w-100 py-2">
+                    <i class="bi bi-clock-history me-1"></i> Журнал работ
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="deleteUserModal{{ member.id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-body text-center p-4">
+                    <i class="bi bi-exclamation-triangle text-danger fs-1 mb-3"></i>
+                    <h6>Удалить сотрудника?</h6>
+                    <form action="{% url 'delete_user' member.id %}" method="post">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger w-100 mb-2">Да, удалить</button>
+                        <button type="button" class="btn btn-light w-100 border" data-bs-dismiss="modal">Отмена</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12 text-center py-5 text-muted">
+        <p>Сотрудники не найдены.</p>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">Регистрация сотрудника</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Фамилия</label>
+                        <input type="text" name="last_name" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Имя</label>
+                        <input type="text" name="first_name" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Отчество</label>
+                        <input type="text" name="middle_name" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Логин</label>
+                        <input type="text" name="username" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Пароль</label>
+                        <input type="text" name="password" class="form-control" placeholder="Придумайте пароль" required>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-4">Создать аккаунт</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
