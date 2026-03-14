@@ -103,3 +103,10 @@ class Notification(models.Model):
     class Meta:
         db_table = 'notifications'
         ordering = ['-created_at']
+class TaskEquipment(models.Model):
+    task = models.ForeignKey(Task, on_delete=models.CASCADE) # Связь с задачей
+    equipment = models.ForeignKey(Equipment, on_delete=models.CASCADE) # Связь с прибором
+    quantity = models.IntegerField(default=1)
+
+    def __str__(self):
+        return f"{self.equipment.name} ({self.quantity} шт) для задачи {self.task.id}"

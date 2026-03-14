@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
-from .models import User, Task, Equipment, Act, Notification
+from .models import User, Task, Equipment, Act, Notification, TaskEquipment
 from django.http import HttpResponse
 from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
 from openpyxl.utils import get_column_letter
@@ -11,6 +11,8 @@ from django.contrib import messages
 import json 
 from django.utils import timezone  # 👈 добавляем импорт timezone
 from datetime import datetime, timedelta
+from django.urls import path
+from . import views  # Это импортирует все функции из views.py
 
 # =================================================================
 # 1. АВТОРИЗАЦИЯ (ПРОФЕССИОНАЛЬНАЯ И БЕЗОПАСНАЯ)
@@ -72,42 +74,67 @@ def mark_all_read(request):
 # 3. ПАНЕЛЬ МАСТЕРА (УПРАВЛЕНИЕ ЗАДАЧАМИ)
 # =================================================================
 
+from django.utils import timezone
+from datetime import datetime
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from .models import Task, Equipment, TaskEquipment, User
+
 @login_required
 def master_dashboard(request):
     if request.user.role != 'master':
         return redirect('mechanic_dashboard')
     
-    # Создание новой задачи
+    # =================================================================
+    # СОЗДАНИЕ НОВОЙ ЗАДАЧИ
+    # =================================================================
     if request.method == "POST":
         title = request.POST.get('title')
         description = request.POST.get('description')
         urgency = request.POST.get('urgency')
         mechanic_id = request.POST.get('mechanic')
-        equipment_id = request.POST.get('equipment')
         deadline = request.POST.get('deadline')
         start_time = request.POST.get('start_time')
 
-        # Если оборудование выбрано, списываем единицу со склада
-        if equipment_id:
-            selected_eq = get_object_or_404(Equipment, id=equipment_id)
-            if selected_eq.quantity > 0:
-                selected_eq.quantity -= 1
-                if selected_eq.quantity == 0:
-                    selected_eq.status = 'В работе'
-                selected_eq.save()
-
-        Task.objects.create(
-            title=title, description=description, urgency=urgency,
-            mechanic_id=mechanic_id, equipment_id=equipment_id,
-            master=request.user, start_time=start_time,
-            deadline=deadline, status='Назначено'
+        task = Task.objects.create(
+            title=title, 
+            description=description, 
+            urgency=urgency,
+            mechanic_id=mechanic_id, 
+            master=request.user, 
+            start_time=start_time,
+            deadline=deadline, 
+            status='Назначено'
         )
-        messages.success(request, "Задача успешно поставлена сотруднику!")
+
+        equipment_ids = request.POST.getlist('equipment_ids') 
+        quantities = request.POST.getlist('equipment_quantities')
+
+        for eq_id, qty in zip(equipment_ids, quantities):
+            if eq_id and qty:
+                qty = int(qty)
+                if qty > 0:
+                    selected_eq = get_object_or_404(Equipment, id=eq_id)
+                    if selected_eq.quantity >= qty:
+                        selected_eq.quantity -= qty
+                        if selected_eq.quantity == 0:
+                            selected_eq.status = 'В работе'
+                        selected_eq.save()
+
+                        TaskEquipment.objects.create(
+                            task=task, 
+                            equipment=selected_eq, 
+                            quantity=qty
+                        )
+
+        messages.success(request, "Задача успешно поставлена и оборудование списано!")
         return redirect('master_dashboard')
 
-    # Логика фильтрации списка задач
-    tasks = Task.objects.all().select_related('mechanic', 'equipment')
-    
+    # =================================================================
+    # ЛОГИКА ОТОБРАЖЕНИЯ И ФИЛЬТРАЦИИ
+    # =================================================================
+    # 1. Сначала фильтруем список задач
+    tasks = Task.objects.all().select_related('mechanic')
     mechanic_filter = request.GET.get('mechanic')
     status_filter = request.GET.get('status')
 
@@ -118,7 +145,7 @@ def master_dashboard(request):
 
     tasks = tasks.order_by('-created_at')
 
-    # Сбор статистики для дашборда
+    # 2. Собираем статистику
     stats = {
         'total': Task.objects.count(),
         'in_work': Task.objects.filter(status='В работе').count(),
@@ -126,9 +153,15 @@ def master_dashboard(request):
         'completed': Task.objects.filter(status='Выполнено').count(),
     }
 
+    # 3. Список механиков (как ты просил: сначала получаем, потом проверяем занятость)
+    mechanics = User.objects.filter(role='mechanic', is_active=True)
+    for m in mechanics:
+        m.is_busy = Task.objects.filter(mechanic=m, status__in=['Назначено', 'В работе']).exists()
+
+    # 4. Формируем контекст (используем исправленную переменную mechanics)
     context = {
         'tasks': tasks,
-        'mechanics': User.objects.filter(role='mechanic', is_active=True),
+        'mechanics': mechanics,
         'equipment_list': Equipment.objects.all(),
         'stats': stats,
         'selected_mechanic': mechanic_filter,
@@ -285,11 +318,31 @@ def complete_task(request, task_id):
 
 @login_required
 def export_tasks_excel(request):
+    # 1. ПОЛУЧЕНИЕ ПЕРИОДА (Добавляем фильтр)
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
+
+    # Данные из базы (только выполненные)
+    tasks = Task.objects.filter(status='Выполнено').select_related('mechanic', 'equipment', 'act')
+
+    # Фильтруем по датам
+    date_info = ""
+    if start_date:
+        tasks = tasks.filter(created_at__date__gte=start_date)
+    if end_date:
+        tasks = tasks.filter(created_at__date__lte=end_date)
+    
+    if start_date and end_date:
+        date_info = f" за период с {start_date} по {end_date}"
+
+    tasks = tasks.order_by('-created_at')
+
+    # 2. ИНИЦИАЛИЗАЦИЯ EXCEL (Твой стиль)
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Реестр работ КИПиА"
 
-    # Стилизация
+    # Стилизация (Твои настройки)
     bold_font = Font(name='Arial', size=10, bold=True)
     header_font = Font(name='Arial', size=14, bold=True)
     border = Border(left=Side(style='thin'), right=Side(style='thin'), 
@@ -297,11 +350,11 @@ def export_tasks_excel(request):
     
     # Шапка отчета
     ws.merge_cells('A1:G1')
-    ws['A1'] = "РЕЕСТР ВЫПОЛНЕННЫХ РАБОТ СЛУЖБЫ КИПиА"
+    ws['A1'] = f"РЕЕСТР ВЫПОЛНЕННЫХ РАБОТ СЛУЖБЫ КИПиА{date_info}"
     ws['A1'].font = header_font
     ws['A1'].alignment = Alignment(horizontal="center")
 
-    # Заголовки таблицы
+    # Заголовки таблицы (Как на твоем скриншоте)
     headers = ['№', 'Наименование работ (Задача)', 'Исполнитель', 'Оборудование / С/Н', 'Дата и время', 'Описание работ', 'Материалы']
     for col, text in enumerate(headers, 1):
         cell = ws.cell(row=3, column=col, value=text)
@@ -310,9 +363,7 @@ def export_tasks_excel(request):
         cell.fill = PatternFill(start_color="E9ECEF", end_color="E9ECEF", fill_type="solid")
         cell.border = border
 
-    # Данные из базы
-    tasks = Task.objects.filter(status='Выполнено').select_related('mechanic', 'equipment', 'act').order_by('-created_at')
-    
+    # 3. ЗАПОЛНЕНИЕ ДАННЫМИ (Сохраняем твою логику С/Н)
     row_num = 4
     for i, task in enumerate(tasks, 1):
         has_act = hasattr(task, 'act') and task.act is not None
@@ -320,11 +371,25 @@ def export_tasks_excel(request):
         act_mats = task.act.materials_used if has_act else "—"
         act_date = task.act.created_at.strftime('%d.%m.%Y %H:%M') if has_act else task.created_at.strftime('%d.%m.%Y %H:%M')
         
+        # ТВОЯ ЛОГИКА ВЫВОДА ОБОРУДОВАНИЯ (с серийным номером)
+        # Если ты перешел на список оборудования, мы выводим его. 
+        # Если еще нет — выводим одиночное из task.equipment
+        from .models import TaskEquipment
+        related_equipment = TaskEquipment.objects.filter(task=task).select_related('equipment')
+        
+        if related_equipment.exists():
+            eq_display = ", ".join([f"{te.equipment.name} (S/N: {te.equipment.serial_number}) - {te.quantity} шт." for te in related_equipment])
+        elif task.equipment:
+            eq_display = f"{task.equipment.name}\n(S/N: {task.equipment.serial_number})"
+        else:
+            eq_display = "—"
+        # === КОНЕЦ ЗАМЕНЫ ===
+
         data = [
             i, 
             task.title, 
             f"{task.mechanic.last_name} {task.mechanic.first_name[0]}.",
-            f"{task.equipment.name}\n(S/N: {task.equipment.serial_number})" if task.equipment else "—",
+            eq_display, # Это переменная, которую мы собрали выше
             act_date,
             act_desc,
             act_mats
@@ -337,7 +402,7 @@ def export_tasks_excel(request):
             if col_num == 1: cell.alignment = Alignment(horizontal="center")
         row_num += 1
 
-    # Блок подписей внизу
+    # 4. БЛОК ПОДПИСЕЙ (Твой оригинал)
     row_num += 2
     ws.merge_cells(f'A{row_num}:C{row_num}')
     ws[f'A{row_num}'] = f"Отчет выгружен: {datetime.now().strftime('%d.%m.%Y %H:%M')}"
@@ -353,7 +418,7 @@ def export_tasks_excel(request):
     for i, width in enumerate(column_widths, 1):
         ws.column_dimensions[get_column_letter(i)].width = width
 
-    # Отправка файла пользователю
+    # Отправка файла
     response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     filename = f"KIP_Report_{datetime.now().strftime('%Y-%m-%d')}.xlsx"
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
@@ -376,7 +441,7 @@ def statistics_view(request):
         'urgent': urgent_tasks,
     }
     
-    # Данные для линейного графика (динамика по дням)
+    # Данные для графика (за последние 7 дней)
     today = timezone.now().date()
     dates = [(today - timedelta(days=i)) for i in range(6, -1, -1)]
     
@@ -384,18 +449,13 @@ def statistics_view(request):
     chart_values = []
     
     for date in dates:
-        # Форматируем дату
         chart_labels.append(date.strftime('%d.%m'))
-        
-        # ИСПРАВЛЕНО: используем created_at вместо date_created
         completed_count = Task.objects.filter(
             status='Выполнено',
-            created_at__date=date  # 👈 было date_created, стало created_at
+            created_at__date=date
         ).count()
-        
         chart_values.append(completed_count)
     
-    # Подготавливаем данные для шаблона
     context = {
         'stats': stats,
         'chart_labels': json.dumps(chart_labels),
@@ -403,3 +463,4 @@ def statistics_view(request):
     }
     
     return render(request, 'core/statistics.html', context)
+

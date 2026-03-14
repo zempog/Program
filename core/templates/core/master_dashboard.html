@@ -3,16 +3,30 @@
 {% block title %}Панель Мастера{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-    <h2 class="h4 text-gray-800 mb-0"><i class="bi bi-list-task me-2"></i>Текущие задания</h2>
-    <div class="d-flex gap-2">
-        <a href="{% url 'export_tasks_excel' %}" class="btn btn-outline-secondary px-3 shadow-sm">
-            <i class="bi bi-file-earmark-excel me-1"></i> Выгрузить Excel
-        </a>
+<div class="d-flex flex-column mb-4 gap-3">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <h2 class="h4 text-gray-800 mb-0"><i class="bi bi-list-task me-2"></i>Текущие задания</h2>
         <button class="btn btn-success px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#addTaskModal">
             <i class="bi bi-plus-lg me-1"></i> Создать задание
         </button>
     </div>
+
+    <form action="{% url 'export_tasks_excel' %}" method="GET" class="d-flex align-items-end gap-3 bg-white p-3 rounded shadow-sm border">
+        <div style="flex: 0 1 auto;">
+            <label class="fw-bold text-muted d-block mb-1" style="font-size: 0.7rem;">ОТЧЕТ С:</label>
+            <input type="date" name="start_date" class="form-control form-control-sm">
+        </div>
+        <div style="flex: 0 1 auto;">
+            <label class="fw-bold text-muted d-block mb-1" style="font-size: 0.7rem;">ПО:</label>
+            <input type="date" name="end_date" class="form-control form-control-sm">
+        </div>
+        <button type="submit" class="btn btn-outline-secondary btn-sm px-3 shadow-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i> Сформировать реестр (Excel)
+        </button>
+        <div class="text-muted small ms-auto">
+            <i class="bi bi-info-circle me-1"></i> <span style="font-size: 0.8rem;">Выберите период для выгрузки выполненных работ</span>
+        </div>
+    </form>
 </div>
 
 <div class="card shadow-sm border-0 mb-4">
@@ -21,13 +35,14 @@
             <div class="col-md-4">
                 <label class="small fw-bold text-muted mb-1">Исполнитель</label>
                 <select name="mechanic" class="form-select form-select-sm">
-                    <option value="">Все сотрудники</option>
-                    {% for m in mechanics %}
-                    <option value="{{ m.id }}" {% if selected_mechanic == m.id|stringformat:"i" %}selected{% endif %}>
-                        {{ m.last_name }} {{ m.first_name }}
-                    </option>
-                    {% endfor %}
-                </select>
+    <option value="">Все сотрудники</option>
+    {% for m in mechanics %}
+    <option value="{{ m.id }}" {% if selected_mechanic == m.id|stringformat:"i" %}selected{% endif %}>
+        {{ m.last_name }} {{ m.first_name }} 
+        {% if m.is_busy %}(В работе){% else %}(Свободен){% endif %}
+    </option>
+    {% endfor %}
+</select>
             </div>
             <div class="col-md-4">
                 <label class="small fw-bold text-muted mb-1">Статус задачи</label>
@@ -197,24 +212,49 @@
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label small fw-bold">Исполнитель</label>
-                            <select name="mechanic" class="form-select" required>
-                                <option value="" selected disabled>Выберите сотрудника...</option>
-                                {% for m in mechanics %}
-                                    <option value="{{ m.id }}">{{ m.last_name }} {{ m.first_name }}</option>
-                                {% endfor %}
-                            </select>
+<select name="mechanic" id="mechanicSelect" class="form-select" required onchange="checkMechanicStatus()">
+    <option value="" selected disabled>Выберите сотрудника...</option>
+    {% for m in mechanics %}
+        <option value="{{ m.id }}" data-busy="{{ m.is_busy|yesno:'true,false' }}" {% if m.is_busy %}style="color: #dc3545; font-weight: bold;"{% endif %}>
+            {{ m.last_name }} {{ m.first_name }} 
+            {% if m.is_busy %} — ⚠️ В РАБОТЕ {% else %} — ✅ СВОБОДЕН {% endif %}
+        </option>
+    {% endfor %}
+</select>
+<div id="busyWarning" class="text-danger small mt-1" style="display: none;">
+    <i class="bi bi-exclamation-octagon-fill"></i> Этот сотрудник уже выполняет задание!
+</div>
                         </div>
                         <div class="col-md-12 mb-3">
-                            <label class="form-label small fw-bold">Оборудование со склада</label>
-                            <select name="equipment" class="form-select">
-                                <option value="">Без оборудования</option>
-                                {% for eq in equipment_list %}
-                                    <option value="{{ eq.id }}" {% if eq.quantity <= 0 %}disabled{% endif %}>
-                                        {{ eq.name }} (Остаток: {{ eq.quantity }} шт.)
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
+    <label class="form-label small fw-bold">Необходимое оборудование</label>
+    <div class="mb-3">
+    <div id="equipment-container">
+        <label class="form-label fw-bold small text-muted">Оборудование и количество:</label>
+        <div class="row g-2 mb-2 equipment-row">
+            <div class="col-8">
+                <select name="equipment_ids" class="form-select form-select-sm">
+                    <option value="" selected>Без оборудования / Выберите прибор...</option>
+                    {% for eq in equipment_list %}
+                    <option value="{{ eq.id }}" {% if eq.quantity <= 0 %}disabled{% endif %}>
+                        {{ eq.name }} (Доступно: {{ eq.quantity }} шт.)
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-3">
+                <input type="number" name="equipment_quantities" class="form-control form-control-sm" value="1" min="1" placeholder="Кол-во">
+            </div>
+            <div class="col-1 text-end">
+                <button type="button" class="btn btn-outline-danger btn-sm w-100 btn-remove" onclick="removeRow(this)" style="display:none;">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none shadow-none" onclick="addEquipmentRow()">
+        <i class="bi bi-plus-circle me-1"></i>Добавить ещё позицию
+    </button>
+</div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label small fw-bold">Старт</label>
                             <input type="datetime-local" name="start_time" id="id_start_time" class="form-control" required>
@@ -227,7 +267,7 @@
                 </div>
                 <div class="modal-footer bg-light py-3">
                     <button type="button" class="btn btn-link text-muted text-decoration-none" data-bs-dismiss="modal">Отмена</button>
-                    <button type="submit" class="btn btn-primary px-5 shadow">Отправить в работу</button>
+                    <button type="submit" id="submitBtn" class="btn btn-primary px-5 shadow">Отправить в работу</button>
                 </div>
             </form>
         </div>
@@ -246,7 +286,73 @@
         deadline.setDate(deadline.getDate() + 1);
         const deadlineInput = document.getElementById('id_deadline');
         if (deadlineInput) deadlineInput.value = deadline.toISOString().slice(0, 16);
-    });
+        
+        });
+        function addEquipmentRow() {
+    const container = document.getElementById('equipment-container');
+    const rows = container.querySelectorAll('.equipment-row');
+    const newRow = rows[0].cloneNode(true);
+    
+    newRow.querySelector('select').value = "";
+    newRow.querySelector('input').value = "1";
+    
+    // Показываем кнопку удаления на новой строке
+    const removeBtn = newRow.querySelector('.btn-remove');
+    if (removeBtn) removeBtn.style.display = 'block';
+    
+    container.appendChild(newRow);
+}
+function addRow() {
+        const container = document.getElementById('equipment-container');
+        const firstRow = container.querySelector('.equipment-row');
+        const newRow = firstRow.cloneNode(true);
+
+        // Сбрасываем значения в копии
+        const select = newRow.querySelector('select');
+        const input = newRow.querySelector('input');
+        const removeBtn = newRow.querySelector('button');
+
+        select.value = ""; 
+        input.value = "1";
+        
+        // Показываем кнопку удаления в новой строке
+        removeBtn.style.display = 'block';
+
+        container.appendChild(newRow);
+    }
+
+    function removeRow(button) {
+        const row = button.closest('.equipment-row');
+        row.remove();
+    }
+    // --------------------------------------
+
+    function checkMechanicStatus() {
+        // Твоя существующая функция проверки механика...
+    }
+    // Функция проверки занятости
+    function checkMechanicStatus() {
+        const select = document.getElementById('mechanicSelect');
+        const submitBtn = document.getElementById('submitBtn');
+        const warning = document.getElementById('busyWarning');
+        
+        if (!select || !submitBtn) return; // Защита от ошибок
+
+        const selectedOption = select.options[select.selectedIndex];
+        const isBusy = selectedOption.getAttribute('data-busy') === 'true';
+
+        if (isBusy) {
+            submitBtn.disabled = true;
+            submitBtn.classList.remove('btn-primary');
+            submitBtn.classList.add('btn-secondary');
+            if (warning) warning.style.display = 'block';
+        } else {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('btn-secondary');
+            submitBtn.classList.add('btn-primary');
+            if (warning) warning.style.display = 'none';
+        }
+    }
 </script>
 
 <style>
@@ -258,3 +364,4 @@
     @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 </style>
 {% endblock %}
+
