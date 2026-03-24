@@ -28,4 +28,7 @@ urlpatterns = [
     path('notifications/read/', views.mark_all_read, name='mark_all_read'),
     path('export/tasks/', views.export_tasks_excel, name='export_tasks_excel'),
     path('master/statistics/', views.statistics_view, name='master_statistics'),
+
+    path('task/<int:task_id>/take/', views.take_task_to_work, name='take_task_to_work'),
+path('task/<int:task_id>/complete/', views.complete_task, name='complete_task'),
 ]

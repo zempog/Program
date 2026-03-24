@@ -37,15 +37,31 @@
                         {{ task.description|truncatechars:100 }}
                     </p>
 
-                    {% if task.status == 'Выполнено' %}
-                        <button class="btn btn-outline-success w-100 disabled border-2">
-                            <i class="bi bi-check-circle-fill me-1"></i> Выполнено
-                        </button>
-                    {% else %}
-                        <button class="btn btn-success w-100 py-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#completeTaskModal{{ task.id }}">
-                            <i class="bi bi-clipboard-check me-1"></i> Завершить работу
-                        </button>
-                    {% endif %}
+                    {# --- НАЧАЛО ЗАМЕНЫ --- #}
+                    <div class="d-grid gap-2 mt-3">
+                        {# 1. КНОПКА: Задача только назначена - ЖЕЛТАЯ #}
+                        {% if task.status == 'Назначено' %}
+                            <form action="{% url 'take_task_to_work' task.id %}" method="post" class="m-0">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-warning text-dark fw-bold w-100 shadow-sm">
+                                    <i class="bi bi-play-circle-fill me-2"></i> Принять и начать работу
+                                </button>
+                            </form>
+
+                        {# 2. КНОПКА: Задача уже в процессе - ЗЕЛЕНАЯ (открывает твою модалку) #}
+                        {% elif task.status == 'В работе' %}
+                            <button class="btn btn-success w-100 py-2 shadow-sm fw-bold" data-bs-toggle="modal" data-bs-target="#completeTaskModal{{ task.id }}">
+                                <i class="bi bi-clipboard-check me-2"></i> Завершить работу
+                            </button>
+
+                        {# 3. СТАТУС: Задача уже завершена #}
+                        {% elif task.status == 'Выполнено' %}
+                            <div class="alert alert-success text-center py-2 mb-0 fw-bold border-2" role="alert" style="font-size: 0.9rem;">
+                                <i class="bi bi-shield-check me-2"></i> ВЫПОЛНЕНО
+                            </div>
+                        {% endif %}
+                    </div>
+                    {# --- КОНЕЦ ЗАМЕНЫ --- #}
                 </div>
             </div>
         </div>

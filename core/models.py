@@ -79,6 +79,10 @@ class Task(models.Model):
     start_time = models.DateTimeField()
     deadline = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True) 
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата изменения")
+
+    work_description = models.TextField(blank=True, null=True, verbose_name="Описание работ")
+    materials_used = models.CharField(max_length=255, blank=True, null=True, verbose_name="Материалы")
     
     class Meta:
         db_table = 'tasks'

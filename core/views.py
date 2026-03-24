@@ -364,42 +364,55 @@ def export_tasks_excel(request):
         cell.border = border
 
     # 3. ЗАПОЛНЕНИЕ ДАННЫМИ (Сохраняем твою логику С/Н)
+    # 3. ЗАПОЛНЕНИЕ ДАННЫМИ
     row_num = 4
     for i, task in enumerate(tasks, 1):
+        # Логика для Описания и Материалов (Акт или напрямую из Задачи)
         has_act = hasattr(task, 'act') and task.act is not None
-        act_desc = task.act.work_description if has_act else "—"
-        act_mats = task.act.materials_used if has_act else "—"
-        act_date = task.act.created_at.strftime('%d.%m.%Y %H:%M') if has_act else task.created_at.strftime('%d.%m.%Y %H:%M')
         
-        # ТВОЯ ЛОГИКА ВЫВОДА ОБОРУДОВАНИЯ (с серийным номером)
-        # Если ты перешел на список оборудования, мы выводим его. 
-        # Если еще нет — выводим одиночное из task.equipment
+        if has_act:
+            act_desc = task.act.work_description if task.act.work_description else "—"
+            act_mats = task.act.materials_used if task.act.materials_used else "—"
+            act_date = task.act.created_at.strftime('%d.%m.%Y %H:%M')
+        else:
+            # Берем из полей Task, которые заполнил слесарь
+            act_desc = getattr(task, 'work_description', "—") or "—"
+            act_mats = getattr(task, 'materials_used', "—") or "—"
+            # Если поля updated_at нет, берем created_at
+            if hasattr(task, 'updated_at') and task.updated_at:
+                act_date = task.updated_at.strftime('%d.%m.%Y %H:%M')
+            else:
+                act_date = task.created_at.strftime('%d.%m.%Y %H:%M')
+
+        # Логика для Оборудования (учитываем твой TaskEquipment)
         from .models import TaskEquipment
         related_equipment = TaskEquipment.objects.filter(task=task).select_related('equipment')
         
         if related_equipment.exists():
-            eq_display = ", ".join([f"{te.equipment.name} (S/N: {te.equipment.serial_number}) - {te.quantity} шт." for te in related_equipment])
+            eq_display = ", ".join([f"{te.equipment.name} (S/N: {te.equipment.serial_number})" for te in related_equipment])
         elif task.equipment:
-            eq_display = f"{task.equipment.name}\n(S/N: {task.equipment.serial_number})"
+            eq_display = f"{task.equipment.name} (S/N: {task.equipment.serial_number})"
         else:
             eq_display = "—"
-        # === КОНЕЦ ЗАМЕНЫ ===
 
+        # ФОРМИРУЕМ СПИСОК СТРОКИ (Важно: порядок должен совпадать с заголовками!)
         data = [
-            i, 
-            task.title, 
-            f"{task.mechanic.last_name} {task.mechanic.first_name[0]}.",
-            eq_display, # Это переменная, которую мы собрали выше
-            act_date,
-            act_desc,
-            act_mats
+            i,                          # №
+            task.title,                 # Наименование
+            f"{task.mechanic.last_name} {task.mechanic.first_name[0]}.", # Исполнитель
+            eq_display,                 # Оборудование
+            act_date,                   # Дата
+            act_desc,                   # Описание работ (ВОТ ТУТ ТЕПЕРЬ БУДЕТ ТЕКСТ)
+            act_mats                    # Материалы
         ]
 
+        # ЗАПИСЬ В EXCEL
         for col_num, value in enumerate(data, 1):
             cell = ws.cell(row=row_num, column=col_num, value=value)
             cell.border = border
             cell.alignment = Alignment(vertical="top", wrap_text=True)
-            if col_num == 1: cell.alignment = Alignment(horizontal="center")
+            if col_num == 1: 
+                cell.alignment = Alignment(horizontal="center")
         row_num += 1
 
     # 4. БЛОК ПОДПИСЕЙ (Твой оригинал)
@@ -443,6 +456,7 @@ def statistics_view(request):
     
     # Данные для графика (за последние 7 дней)
     today = timezone.now().date()
+    # Создаем список дат: от "7 дней назад" до "сегодня"
     dates = [(today - timedelta(days=i)) for i in range(6, -1, -1)]
     
     chart_labels = []
@@ -450,11 +464,14 @@ def statistics_view(request):
     
     for date in dates:
         chart_labels.append(date.strftime('%d.%m'))
-        completed_count = Task.objects.filter(
-            status='Выполнено',
-            created_at__date=date
+        
+        # Используем created_at__date, так как оно точно есть в модели
+        count = Task.objects.filter(
+            created_at__date=date,
+            status='Выполнено'
         ).count()
-        chart_values.append(completed_count)
+        
+        chart_values.append(count)
     
     context = {
         'stats': stats,
@@ -463,4 +480,29 @@ def statistics_view(request):
     }
     
     return render(request, 'core/statistics.html', context)
+def take_task_to_work(request, task_id):
+    if request.method == 'POST':
+        task = get_object_or_404(Task, id=task_id)
+        if task.status == 'Назначено':
+            task.status = 'В работе'
+            task.save()
+    # Этот вариант вернет на ту же страницу, откуда пришел запрос
+    return redirect(request.META.get('HTTP_REFERER', '/'))
 
+def complete_task(request, task_id):
+    if request.method == 'POST':
+        task = get_object_or_404(Task, id=task_id)
+        
+        # 1. Забираем данные из POST-запроса (имена должны совпасть с name="..." в HTML)
+        work_description = request.POST.get('work_description')
+        materials_used = request.POST.get('materials_used')
+        
+        # 2. Записываем их в поля модели
+        task.work_description = work_description
+        task.materials_used = materials_used
+        
+        # 3. Меняем статус и сохраняем
+        task.status = 'Выполнено'
+        task.save()
+        
+    return redirect(request.META.get('HTTP_REFERER', '/'))
